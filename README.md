@@ -7,11 +7,18 @@ models.
 
 | Directory | What | Tool |
 |---|---|---|
-| [dispatch-table-construction](dispatch-table-construction) | `initialize()`: class hierarchy, slot allocation, dispatch tables, overrider selection, `next` | Quint |
+| [dispatch-table-construction](dispatch-table-construction) | `initialize()`: class hierarchy, dispatch tables, overrider selection, `next` | Quint, Lean |
+| [slot-allocation](slot-allocation) | `initialize()`: `assign_slots`, the v-table slot of each virtual parameter | Quint, Lean |
 
 ## Tools
 
 - Quint: `npm install -g @informalsystems/quint`. `quint verify` also needs
   Java 17+ (for Apalache); `quint run` does not.
 - Lean: install [elan](https://github.com/leanprover/elan), which fetches the
-  toolchain.
+  toolchain each project pins in its `lean-toolchain`. The proofs use Lean
+  core only, no Mathlib: `lake build` in a project's `lean` directory checks
+  them in seconds.
+
+Quint samples random programs and compares the model with declarative
+specifications; Lean proves the properties that can be stated independently
+of the size of the program, for all programs.

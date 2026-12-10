@@ -10,13 +10,13 @@
 // of that program, modelled step by step on the C++:
 //
 //   augment_classes      direct bases by sort-and-mark, cones (transitive_derived)
-//   assign_slots         tree pass, then the lattice pass in cone-size order,
-//                        with pick_slot's cost sweep
 //   build_dispatch_tables groups keyed by applicability masks, strides, the
 //                        cell table, select_overrider, and `next` per cell
 //                        with its tables
 //
 // The invariants compare the result with what it is supposed to compute.
+// Slot allocation is modelled separately (../slot-allocation); here a v-table
+// entry is looked up by (method, parameter) instead of by slot.
 //
 //   quint run dispatch.qnt --max-steps=1 --max-samples=20000 \
 //       --invariant=allInvariants --backend=rust
@@ -51,14 +51,6 @@ module dispatch {
 
   pure def toList(s: Set[int]): List[int] =
     range(0, N).select(i => s.contains(i))
-
-  pure def setMax(s: Set[int]): int =
-    s.fold(-1, (a, x) => if (x > a) x else a)
-
-  pure def setMin(s: Set[int]): int =
-    s.fold(1000000, (a, x) => if (x < a) x else a)
-
-  pure def sum(l: List[int]): int = l.foldl(0, (a, x) => a + x)
 
   // Insert x after every element whose key is >= its own: an insertion step of
   // a stable sort, descending on `key`.
@@ -124,130 +116,13 @@ module dispatch {
     })
 
   // ---------------------------------------------------------------------------
-  // augment_methods: every (method, parameter), and each class's used_by_vp
+  // augment_methods: every (method, parameter)
 
   val params: List[(int, int)] =
     range(0, methods.length()).foldl([], (l, m) =>
       range(0, methods[m].vp.length()).foldl(l, (l2, p) => l2.append((m, p))))
 
   def vpClass(mp: (int, int)): int = methods[mp._1].vp[mp._2]
-
-  val usedBy: int -> List[(int, int)] =
-    CLASSES.mapBy(c => params.select(mp => vpClass(mp) == c))
-
-  // ---------------------------------------------------------------------------
-  // assign_slots, tree pass
-
-  val treeRoots: Set[int] = CLASSES.filter(c =>
-    direct.get(c) == Set() and cone.get(c).forall(d => direct.get(d).size() <= 1))
-
-  val treeClasses: Set[int] = treeRoots.map(r => cone.get(r)).flatten()
-
-  // One past the last slot of each tree class: its v-table size.
-  val treeEnd: int -> int =
-    range(0, N).foldl(Map(), (ends, c) =>
-      if (not(treeClasses.contains(c))) ends
-      else {
-        val start = if (direct.get(c) == Set()) 0
-                    else ends.get(direct.get(c).fold(-1, (a, b) => b))
-        ends.put(c, start + usedBy.get(c).length())
-      })
-
-  val treeSlots: (int, int) -> int =
-    toList(treeClasses).foldl(Map(), (slots, c) => {
-      val start = treeEnd.get(c) - usedBy.get(c).length()
-      range(0, usedBy.get(c).length()).foldl(slots, (s, k) =>
-        s.put(usedBy.get(c)[k], start + k))
-    })
-
-  // ---------------------------------------------------------------------------
-  // assign_slots, lattice pass
-
-  // The cost of a slot is the number of entries it adds to the cone's v-tables.
-  pure def slotCost(used: List[Set[int]], s: int): int =
-    sum(used.foldl([], (l, u) =>
-      l.append(
-        if (u == Set()) 1
-        else if (s < setMin(u)) setMin(u) - s
-        else if (s > setMax(u)) s - setMax(u)
-        else 0)))
-
-  // Specification: the cheapest free slot, the lowest on ties. Slot `bound`,
-  // one past every v-table, is always free.
-  pure def pickSlotSpec(used: List[Set[int]], unavailable: Set[int]): (int, int) = {
-    val bound = setMax(unavailable) + 1
-    range(0, bound + 1).foldl((0, 1000000), (best, s) =>
-      if (not(unavailable.contains(s)) and slotCost(used, s) < best._2)
-        (s, slotCost(used, s))
-      else best)
-  }
-
-  // generic_compiler::pick_slot: the same thing as one sweep.
-  pure def pickSlot(used: List[Set[int]], unavailable: Set[int]): (int, int) = {
-    val slots = setMax(unavailable) + 1
-    val nonEmpty = used.select(u => u != Set())
-    val ranges = nonEmpty.length()
-    val cost0 = sum(used.foldl([], (l, u) => l.append(if (u == Set()) 1 else setMin(u))))
-    val r = range(0, slots + 1).foldl(
-      { best: 0, bestCost: 1000000, cost: cost0, started: 0, ended: 0 },
-      (st, slot) => {
-        val better = not(unavailable.contains(slot)) and st.cost < st.bestCost
-        val started = st.started + nonEmpty.select(u => setMin(u) == slot).length()
-        val ended = st.ended + nonEmpty.select(u => setMax(u) == slot).length()
-        {
-          best: if (better) slot else st.best,
-          bestCost: if (better) st.cost else st.bestCost,
-          cost: st.cost + ended - (ranges - started),
-          started: started,
-          ended: ended,
-        }
-      })
-    (r.best, r.bestCost)
-  }
-
-  // Allocation order: widest cone first, then most bases, then registration.
-  val latticeOrder: List[int] =
-    sortDesc(
-      toList(CLASSES.exclude(treeClasses)),
-      CLASSES.mapBy(c => cone.get(c).size() * (N + 1) + anc.get(c).size()))
-
-  type Alloc = {
-    used: int -> Set[int],
-    slots: (int, int) -> int,
-    pickOk: bool // every pick_slot agreed with its specification
-  }
-
-  val lattice: Alloc =
-    latticeOrder.foldl(
-      { used: CLASSES.mapBy(c => Set()), slots: Map(), pickOk: true },
-      (st0, c) => {
-        val unavailable0 = cone.get(c).fold(Set(), (u, d) => u.union(st0.used.get(d)))
-        usedBy.get(c).foldl({ ...st0, pickOk: st0.pickOk }, (st, mp) => {
-          val unavailable = cone.get(c).fold(unavailable0, (u, d) => u.union(st.used.get(d)))
-          val coneUsed = toList(cone.get(c)).foldl([], (l, d) => l.append(st.used.get(d)))
-          val choice = pickSlot(coneUsed, unavailable)
-          {
-            used: CLASSES.mapBy(d =>
-              if (cone.get(c).contains(d)) st.used.get(d).union(Set(choice._1))
-              else st.used.get(d)),
-            slots: st.slots.put(mp, choice._1),
-            pickOk: st.pickOk and choice == pickSlotSpec(coneUsed, unavailable),
-          }
-        })
-      })
-
-  def slotOf(mp: (int, int)): int =
-    if (treeClasses.contains(vpClass(mp))) treeSlots.get(mp) else lattice.slots.get(mp)
-
-  // The v-table of each class: its first slot, and its length.
-  val vtblFirst: int -> int = CLASSES.mapBy(c =>
-    if (treeClasses.contains(c) or lattice.used.get(c) == Set()) 0
-    else setMin(lattice.used.get(c)))
-
-  val vtblLen: int -> int = CLASSES.mapBy(c =>
-    if (treeClasses.contains(c)) treeEnd.get(c)
-    else if (lattice.used.get(c) == Set()) 0
-    else setMax(lattice.used.get(c)) - setMin(lattice.used.get(c)) + 1)
 
   // ---------------------------------------------------------------------------
   // build_dispatch_tables
@@ -360,13 +235,15 @@ module dispatch {
   val allNextStates: int -> (int -> NextState) =
     methods.indices().mapBy(m => nextStates(m))
 
-  // The v-tables, as written for every method, dimension and class: a map from
-  // (class, slot) to (method, dimension, group). A slot shared by two
-  // parameters a class needs would be overwritten here.
-  val vtbl: (int, int) -> (int, int, int) =
+  // The v-table entries, as written for every method, dimension and class: a
+  // map from (class, (method, dimension)) to the group. The slot of each
+  // (method, dimension) is abstracted away: that no two parameters a class
+  // needs share one is checked by the slot allocation model
+  // (../slot-allocation).
+  val vtbl: (int, (int, int)) -> int =
     params.foldl(Map(), (v, mp) =>
       cone.get(vpClass(mp)).fold(v, (v2, c) =>
-        v2.put((c, slotOf(mp)), (mp._1, mp._2, groupIndex(mp._1, mp._2, applicable(mp._1, mp._2, c))))))
+        v2.put((c, mp), groupIndex(mp._1, mp._2, applicable(mp._1, mp._2, c)))))
 
   // ---------------------------------------------------------------------------
   // The dispatch specification
@@ -392,7 +269,7 @@ module dispatch {
   // strides, read the cell.
   def cellIndex(m: int, args: List[int]): int =
     range(0, arity(m)).foldl(0, (i, d) =>
-      i + vtbl.get((args[d], slotOf((m, d))))._3 * stride(m, d))
+      i + vtbl.get((args[d], (m, d))) * stride(m, d))
 
   def dispatch(m: int, args: List[int]): Res =
     tables.get(m).get(cellIndex(m, args))
@@ -416,18 +293,6 @@ module dispatch {
   val hierarchyOk: bool =
     anc == trueAnc and direct == trueDirect and cone == trueCone
 
-  // Every slot a class needs lies in its v-table, and no two collide.
-  val slotsOk: bool =
-    CLASSES.forall(c => {
-      val needed = params.select(mp => trueCone.get(vpClass(mp)).contains(c))
-      val slots = needed.foldl(Set(), (s, mp) => s.union(Set(slotOf(mp))))
-      slots.size() == needed.length() and
-      slots.forall(s => vtblFirst.get(c) <= s and s < vtblFirst.get(c) + vtblLen.get(c))
-    })
-
-  // pick_slot's sweep finds the cheapest free slot.
-  val pickSlotOk: bool = lattice.pickOk
-
   // The cell indices are exactly 0 .. cells-1, each once.
   val cellIndicesOk: bool =
     methods.indices().forall(m => {
@@ -440,10 +305,6 @@ module dispatch {
   val dispatchOk: bool =
     methods.indices().forall(m =>
       argTuples(m).forall(args =>
-        0.to(arity(m) - 1).forall(d => {
-          val e = vtbl.get((args[d], slotOf((m, d))))
-          e._1 == m and e._2 == d
-        }) and
         dispatch(m, args) == selectOverrider(m, specCandidates(m, args))))
 
   // select_overrider finds the best viable overrider.
@@ -466,8 +327,8 @@ module dispatch {
       arity(m) > 1 or ovs(m).indices().forall(x => allNextStates.get(m).get(x).table == []))
 
   val allInvariants: bool =
-    hierarchyOk and slotsOk and pickSlotOk and cellIndicesOk and dispatchOk and
-    selectionOk and nextOk and nextTablesOk
+    hierarchyOk and cellIndicesOk and dispatchOk and selectionOk and nextOk and
+    nextTablesOk
 
   // ---------------------------------------------------------------------------
   // Drawing a program

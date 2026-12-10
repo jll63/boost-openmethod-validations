@@ -1,0 +1,5 @@
+name = "validation"
+defaultTargets = ["Validation"]
+
+[[lean_lib]]
+name = "Validation"
