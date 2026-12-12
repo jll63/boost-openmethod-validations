@@ -2,7 +2,7 @@
 //
 // A model of slot allocation, assign_slots() in initialize()
 // (include/boost/openmethod/initialize.hpp, as of the openmethod branch
-// fix/overrider-selection, 0c261ad, unchanged since boostorg/openmethod
+// fix/overrider-selection, 8d228cb, unchanged since boostorg/openmethod
 // 236495d), checked against declarative specs.
 //
 // `init` draws a random program - a class lattice and up to four methods of up
