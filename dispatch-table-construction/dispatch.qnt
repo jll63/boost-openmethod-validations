@@ -2,7 +2,7 @@
 //
 // A model of initialize()'s dispatch table construction
 // (include/boost/openmethod/initialize.hpp, as of the openmethod branch
-// fix/overrider-selection, 8d228cb), checked against declarative specs.
+// fix/overrider-selection, c526be7), checked against declarative specs.
 //
 // `init` draws a random program - a class lattice, the bases each class
 // record declares, and up to three methods with up to four overriders each -
