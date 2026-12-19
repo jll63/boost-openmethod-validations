@@ -40,12 +40,24 @@ module slots {
 
   var directEdges: Set[(int, int)] // (derived, base)
   var vps: List[List[int]] // the class of each virtual parameter of each method
+  var walkKey: List[int] // the order in which cones are walked
 
   // ---------------------------------------------------------------------------
   // Generic helpers
 
   pure def toList(s: Set[int]): List[int] =
     range(0, N).select(i => s.contains(i))
+
+  // The order in which a cone is walked: by `walkKey`, then by id. In the C++
+  // it is preorder, or address order before openmethod 9898ed1; any global
+  // order is drawn, so the results must not depend on it.
+  def walk(s: Set[int]): List[int] =
+    toList(s).foldl([], (acc, x) => {
+      val pos = range(0, acc.length()).foldl(acc.length(), (p, i) =>
+        if (p == acc.length() and walkKey[acc[i]] * N + acc[i] > walkKey[x] * N + x) i
+        else p)
+      acc.slice(0, pos).append(x).concat(acc.slice(pos, acc.length()))
+    })
 
   pure def setMax(s: Set[int]): int =
     s.fold(-1, (a, x) => if (x > a) x else a)
@@ -191,7 +203,7 @@ module slots {
         val unavailable0 = trueCone.get(c).fold(Set(), (u, d) => u.union(st0.used.get(d)))
         usedBy.get(c).foldl({ ...st0, pickOk: st0.pickOk }, (st, mp) => {
           val unavailable = trueCone.get(c).fold(unavailable0, (u, d) => u.union(st.used.get(d)))
-          val coneUsed = toList(trueCone.get(c)).foldl([], (l, d) => l.append(st.used.get(d)))
+          val coneUsed = walk(trueCone.get(c)).foldl([], (l, d) => l.append(st.used.get(d)))
           val choice = pickSlot(coneUsed, unavailable)
           {
             used: CLASSES.mapBy(d =>
@@ -257,8 +269,16 @@ module slots {
     nondet vp2 = triples.oneOf()
     nondet vp3 = triples.oneOf()
     nondet nm = 1.to(MAX_METHODS).oneOf()
+    nondet w0 = CLASSES.oneOf()
+    nondet w1 = CLASSES.oneOf()
+    nondet w2 = CLASSES.oneOf()
+    nondet w3 = CLASSES.oneOf()
+    nondet w4 = CLASSES.oneOf()
+    nondet w5 = CLASSES.oneOf()
+    nondet w6 = CLASSES.oneOf()
     all {
       directEdges' = edges,
+      walkKey' = [w0, w1, w2, w3, w4, w5, w6],
       vps' = [vp0.slice(0, ar0), vp1.slice(0, ar1), vp2.slice(0, ar2), vp3.slice(0, ar3)].slice(0, nm),
     }
   }
@@ -266,5 +286,6 @@ module slots {
   action step = all {
     directEdges' = directEdges,
     vps' = vps,
+    walkKey' = walkKey,
   }
 }

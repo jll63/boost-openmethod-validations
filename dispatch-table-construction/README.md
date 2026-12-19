@@ -19,6 +19,11 @@ and everything else is a pure function of it.
 Slot allocation is modelled separately, in [../slot-allocation](../slot-allocation):
 here a v-table entry is looked up by (method, parameter) instead of by slot.
 
+The cones are walked in a random order, drawn by `init` (`walkKey`): the
+openmethod branch `memory` walks them in preorder instead of address order,
+and the results must not depend on it. How that branch stores the cones is
+modelled in [../cone-numbering](../cone-numbering); here a cone is a set.
+
 ## Invariants
 
 | Invariant | Checks |

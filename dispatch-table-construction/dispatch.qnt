@@ -45,12 +45,24 @@ module dispatch {
   var directEdges: Set[(int, int)] // (derived, base): the real hierarchy
   var declared: int -> Set[int] // what each class record lists as bases
   var methods: List[Method]
+  var walkKey: List[int] // the order in which cones are walked
 
   // ---------------------------------------------------------------------------
   // Generic helpers
 
   pure def toList(s: Set[int]): List[int] =
     range(0, N).select(i => s.contains(i))
+
+  // The order in which a cone is walked: by `walkKey`, then by id. In the C++
+  // it is preorder, or address order before openmethod 9898ed1; any global
+  // order is drawn, so the results must not depend on it.
+  def walk(s: Set[int]): List[int] =
+    toList(s).foldl([], (acc, x) => {
+      val pos = range(0, acc.length()).foldl(acc.length(), (p, i) =>
+        if (p == acc.length() and walkKey[acc[i]] * N + acc[i] > walkKey[x] * N + x) i
+        else p)
+      acc.slice(0, pos).append(x).concat(acc.slice(pos, acc.length()))
+    })
 
   // Insert x after every element whose key is >= its own: an insertion step of
   // a stable sort, descending on `key`.
@@ -166,8 +178,11 @@ module dispatch {
   // A group per distinct mask, ordered by the mask's value.
   pure def maskKey(mask: Set[int]): int = mask.fold(0, (a, i) => a + 2^i)
 
+  // `for (auto covariant_class : vp->cone())`, filling a std::map keyed on
+  // the mask.
   def masks(m: int, d: int): Set[Set[int]] =
-    cone.get(methods[m].vp[d]).map(c => applicable(m, d, c))
+    walk(cone.get(methods[m].vp[d])).foldl(Set(), (ms, c) =>
+      ms.union(Set(applicable(m, d, c))))
 
   def groupIndex(m: int, d: int, mask: Set[int]): int =
     masks(m, d).filter(k => maskKey(k) < maskKey(mask)).size()
@@ -242,7 +257,7 @@ module dispatch {
   // (../slot-allocation).
   val vtbl: (int, (int, int)) -> int =
     params.foldl(Map(), (v, mp) =>
-      cone.get(vpClass(mp)).fold(v, (v2, c) =>
+      walk(cone.get(vpClass(mp))).foldl(v, (v2, c) =>
         v2.put((c, mp), groupIndex(mp._1, mp._2, applicable(mp._1, mp._2, c)))))
 
   // ---------------------------------------------------------------------------
@@ -372,9 +387,16 @@ module dispatch {
     nondet o22 = c2.oneOf()
     nondet o23 = c2.oneOf()
     nondet nm = 1.to(3).oneOf()
+    nondet w0 = CLASSES.oneOf()
+    nondet w1 = CLASSES.oneOf()
+    nondet w2 = CLASSES.oneOf()
+    nondet w3 = CLASSES.oneOf()
+    nondet w4 = CLASSES.oneOf()
+    nondet w5 = CLASSES.oneOf()
     all {
       directEdges' = edges,
       declared' = decl,
+      walkKey' = [w0, w1, w2, w3, w4, w5],
       methods' = [
         mk(ar0, vp0, k0, [o00, o01, o02, o03]),
         mk(ar1, vp1, k1, [o10, o11, o12, o13]),
@@ -387,5 +409,6 @@ module dispatch {
     directEdges' = directEdges,
     declared' = declared,
     methods' = methods,
+    walkKey' = walkKey,
   }
 }
