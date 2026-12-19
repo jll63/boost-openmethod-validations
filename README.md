@@ -9,6 +9,7 @@ models.
 |---|---|---|
 | [dispatch-table-construction](dispatch-table-construction) | `initialize()`: class hierarchy, dispatch tables, overrider selection, `next` | Quint, Lean |
 | [slot-allocation](slot-allocation) | `initialize()`: `assign_slots`, the v-table slot of each virtual parameter | Quint, Lean |
+| [cone-numbering](cone-numbering) | `initialize()`: how cones are stored, as ranges of a preorder or sorted lists, and `is_base_of` | Quint, Lean |
 
 ## Tools
 
