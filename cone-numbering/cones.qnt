@@ -2,7 +2,7 @@
 //
 // A model of how initialize() stores the cones of the classes
 // (include/boost/openmethod/initialize.hpp, number_classes and number_class,
-// as of the openmethod branch `memory`, f2ef1e0), checked against declarative
+// as of openmethod develop, f03dbcf), checked against declarative
 // specs.
 //
 // The cone of a class is the class and every class deriving from it. The

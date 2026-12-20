@@ -17,10 +17,11 @@ The class hierarchy is taken as given; that `augment_classes` recovers it
 from the class records is checked in
 [../dispatch-table-construction](../dispatch-table-construction).
 
-The cones are walked in a random order, drawn by `init` (`walkKey`): the
-openmethod branch `memory` walks them in preorder instead of address order,
-and the results must not depend on it. How that branch stores the cones is
-modelled in [../cone-numbering](../cone-numbering); here a cone is a set.
+The cones are walked in a random order, drawn by `init` (`walkKey`):
+openmethod walks them in preorder since `20c2267` on `develop`, in address
+order before, and the results must not depend on it. How `develop` stores the
+cones is modelled in [../cone-numbering](../cone-numbering); here a cone is a
+set.
 
 ## Quint
 

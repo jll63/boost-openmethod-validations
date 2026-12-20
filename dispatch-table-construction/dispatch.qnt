@@ -54,7 +54,7 @@ module dispatch {
     range(0, N).select(i => s.contains(i))
 
   // The order in which a cone is walked: by `walkKey`, then by id. In the C++
-  // it is preorder, or address order before openmethod 9898ed1; any global
+  // it is preorder, or address order before openmethod 20c2267; any global
   // order is drawn, so the results must not depend on it.
   def walk(s: Set[int]): List[int] =
     toList(s).foldl([], (acc, x) => {

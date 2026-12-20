@@ -2,8 +2,8 @@
 
 The *cone* of a class is the class and every class deriving from it. Slot
 allocation and dispatch-table construction walk cones, and `is_base_of` asks
-whether a class is in one. As of the openmethod branch `memory` (`f2ef1e0`,
-issue #160), `initialize()` in `include/boost/openmethod/initialize.hpp` no
+whether a class is in one. As of openmethod `develop` (`f03dbcf`, issue
+#160, PR #161), `initialize()` in `include/boost/openmethod/initialize.hpp` no
 longer stores every cone as a sorted vector:
 
 - `number_class` numbers the classes in depth-first preorder, each under one
