@@ -2,7 +2,7 @@
 
 `dispatch.qnt` models `initialize()` in
 `include/boost/openmethod/initialize.hpp`, step by step, as of the openmethod
-branch `fix/overrider-selection` (`c526be7`), which fixes the two bugs the
+branch `fix/overrider-selection` (`008ca7e`), which fixes the two bugs the
 first version of the model found in `236495d` (see *Findings* below; that
 version is the first commit of this repository):
 

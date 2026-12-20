@@ -3,7 +3,7 @@
 `assign_slots` in `include/boost/openmethod/initialize.hpp` gives each
 virtual parameter of each method a slot in the v-tables of the classes that
 need it: its own class and the classes deriving from it. Modelled as of the
-openmethod branch `fix/overrider-selection` (`c526be7`); the code is
+openmethod branch `fix/overrider-selection` (`008ca7e`); the code is
 unchanged since `236495d`.
 
 - The tree pass: a root whose cone has no class with several direct bases
