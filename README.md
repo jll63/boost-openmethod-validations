@@ -1,5 +1,10 @@
 # Boost.OpenMethod validations
 
+**These validations are now part of Boost.OpenMethod, in
+[validations](https://github.com/boostorg/openmethod/tree/develop/validations).
+This repository is archived: it keeps the original history, and is no longer
+updated.**
+
 Formal models of parts of [Boost.OpenMethod](https://github.com/boostorg/openmethod),
 checked with [Quint](https://quint-lang.org) and [Lean](https://lean-lang.org).
 Each subdirectory covers one part of the library and says which revision it
